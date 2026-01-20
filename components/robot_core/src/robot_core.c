@@ -4,6 +4,8 @@
 #include "robot_face.h"
 #include "robot_settings.h"
 #include "robot_camera.h"
+#include "robot_wifi.h"
+#include "robot_web.h"
 #include "lvgl.h"
 #include "mbedtls/base64.h"
 #include "freertos/FreeRTOS.h"
@@ -100,6 +102,12 @@ void robot_core_init(void)
 {
     ESP_LOGI(TAG, "Robot Core initialized");
     robot_hal_init();
+
+    // Init WiFi
+    robot_wifi_init();
+
+    // Init Web Server
+    robot_web_init();
     
     // Init Camera
     if (robot_camera_init() == ESP_OK) {

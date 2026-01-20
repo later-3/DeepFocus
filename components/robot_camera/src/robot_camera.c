@@ -50,13 +50,13 @@ esp_err_t robot_camera_init(void) {
     config.pin_sccb_scl = CAM_PIN_SIOC;
     config.pin_pwdn = CAM_PIN_PWDN;
     config.pin_reset = CAM_PIN_RESET;
-    config.xclk_freq_hz = 10000000; // Lowered to 10MHz for better stability
-    config.frame_size = FRAMESIZE_QVGA; // 320x240
+    config.xclk_freq_hz = 20000000; // 20MHz for higher framerate
+    config.frame_size = FRAMESIZE_VGA; // 640x480 for better clarity
     config.pixel_format = PIXFORMAT_JPEG; // Changed to JPEG for Serial Transfer Test
     config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
     config.fb_location = CAMERA_FB_IN_PSRAM;
-    config.jpeg_quality = 30; // Reduced quality (higher number) to lower bandwidth
-    config.fb_count = 1; // Single buffer to save memory/complexity
+    config.jpeg_quality = 12; // High Quality
+    config.fb_count = 2; // Double buffering for smooth stream
 
     // Camera init
     esp_err_t err = esp_camera_init(&config);

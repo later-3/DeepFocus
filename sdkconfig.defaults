@@ -6,4 +6,8 @@ CONFIG_SPIRAM_SPEED_80M=y
 # Increase Main Task Stack (LVGL + Camera needs more stack)
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 
-# Camera needs higher I2C speed? Default is usually fine.
+# Custom Partition Table for 16MB Flash
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0x8000
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
