@@ -3,7 +3,11 @@
 #include "robot_hal.h"
 #include "robot_face.h"
 #include "robot_settings.h"
+#include "robot_camera.h"
 #include "lvgl.h"
+#include "mbedtls/base64.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static const char *TAG = "robot_core";
 static robot_mode_t s_current_mode = ROBOT_MODE_PET;
@@ -29,8 +33,44 @@ static void settings_screen_event_cb(lv_event_t * e) {
     }
 }
 
-// --- CORE FUNCTIONS ---
+// --- CAMERA TEST TASK ---
+static void camera_test_task(void *arg) {
+    while (1) {
+        ESP_LOGI(TAG, "Attempting to capture frame...");
+        camera_fb_t *fb = robot_camera_capture();
+        if (!fb) {
+            ESP_LOGE(TAG, "Camera Capture Failed");
+        } else {
+            ESP_LOGI(TAG, "Frame Captured! Size: %zu bytes, Res: %dx%d, Format: %d", 
+                     fb->len, fb->width, fb->height, fb->format);
+            
+            // Encode to Base64 and print
+            size_t olen;
+            // Calculate buffer size: 4 * (n + 2) / 3
+            size_t b64_len = 4 * ((fb->len + 2) / 3) + 1; // +1 for null terminator
+            unsigned char *b64_buf = malloc(b64_len);
+            
+            if (b64_buf) {
+                if (mbedtls_base64_encode(b64_buf, b64_len, &olen, fb->buf, fb->len) == 0) {
+                    b64_buf[olen] = '\0';
+                    printf("\n--- IMAGE BEGIN ---\n");
+                    printf("%s", b64_buf);
+                    printf("\n--- IMAGE END ---\n");
+                } else {
+                    ESP_LOGE(TAG, "Base64 encode failed");
+                }
+                free(b64_buf);
+            } else {
+                ESP_LOGE(TAG, "Malloc failed for Base64 buffer");
+            }
 
+            robot_camera_return(fb);
+        }
+        vTaskDelay(pdMS_TO_TICKS(5000));
+    }
+}
+
+// --- CORE FUNCTIONS ---
 void robot_core_switch_mode(robot_mode_t mode) {
     if (mode == s_current_mode) return;
 
@@ -60,6 +100,16 @@ void robot_core_init(void)
 {
     ESP_LOGI(TAG, "Robot Core initialized");
     robot_hal_init();
+    
+    // Init Camera
+    if (robot_camera_init() == ESP_OK) {
+        ESP_LOGI(TAG, "Camera verified!");
+        // Start Test Task
+        xTaskCreate(camera_test_task, "cam_test", 4096, NULL, 5, NULL);
+    } else {
+        ESP_LOGE(TAG, "Camera init failed!");
+    }
+    
     robot_face_init();
     robot_settings_init();
     

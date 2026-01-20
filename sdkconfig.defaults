@@ -1,0 +1,9 @@
+# Enable PSRAM
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+
+# Increase Main Task Stack (LVGL + Camera needs more stack)
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# Camera needs higher I2C speed? Default is usually fine.
