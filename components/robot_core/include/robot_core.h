@@ -2,7 +2,8 @@
 
 typedef enum {
     ROBOT_MODE_PET = 0,
-    ROBOT_MODE_SETTINGS
+    ROBOT_MODE_SETTINGS,
+    ROBOT_MODE_POMODORO
 } robot_mode_t;
 
 void robot_core_init(void);

@@ -1,376 +1,319 @@
-明白：**ESP-IDF + LVGL 8.3**。下面我直接把前面那份“项目文档”落到你这套栈的可执行形态：包括推荐的工程目录、FreeRTOS 任务划分与优先级、关键模块接口、V0/V1/V2 的 Backlog（带验收标准），以及硬件/软件分别要做哪些事情与注意事项。你可以把这份当成你们原型机的“主文档”。
+这是一份为您量身定制的《DeepFocus 桌面 AI 机器人项目商业计划书》。
+
+这份文档不仅是工程实施手册，更是商业融资或个人品牌建设的纲领性文件。它将硬件开发、边缘计算技能积累、网红内容输出和商业化路径紧密结合。
 
 ---
 
-# Ye-qi-Car 原型机项目文档（ESP-IDF + LVGL 8.3）
+# 项目代号：DeepFocus (深度聚焦)
 
-## 1) 项目目标与范围（对齐用）
+**—— 基于边缘 AI 的桌面心流守卫与情感伴侣**
 
-### 目标
+## 1. 项目背景与愿景 (Project Charter)
 
-* **桌面专注助手**：番茄闭环 + 分神（先离席）提醒 + 记录统计
-* **陪伴桌宠**：表情、音效、（可选）动作增强陪伴感
+### 1.1 起心动念 (Motivation)
 
-### 原型期反目标
+* **用户痛点：** 在数字时代，人们的专注力被手机、社交媒体碎片化。现有的“番茄钟”只是冰冷的倒计时工具，缺乏主动干预能力和情感连接；而现有的“桌面机器人”多为昂贵的玩具，缺乏实用生产力属性。
+* **个人驱动：**
+* **技术转型：** 渴望从传统嵌入式/软件开发向最具前景的 **边缘计算 (Edge AI)** 领域转型，通过项目实战掌握模型部署、异构计算等核心技能。
+* **影响力构建：** 通过记录硬核开发过程，打造“全栈技术博主”人设，积累私域流量。
 
-* 不做复杂待办/日程体系
-* 不做上传云的视频/音频
-* 不把语音识别/大模型对话作为主线（可后置）
 
-### MVP 成功指标（V0/V1）
 
-* V0：番茄流程可每日使用，UI 流畅稳定，日志可追溯
-* V1：离席提醒闭环成立，误报可调且“打扰感”可控
+### 1.2 核心目标 (Objectives)
 
----
-
-## 2) 硬件清单（原型期）
-
-### 必选（V0）
-
-* ESP32-S3 N16R8 CAM
-* TFT 2.8 + 触控（已具备）
-* OV5640（已具备）
-* 音频输出（蜂鸣器或功放+喇叭）
-* 稳定供电与滤波（USB 5V，电机/逻辑尽量分离）
-  -（建议）1 个物理键：返回/静音/紧急退出（触控再好也需要兜底）
-
-### 视目标可选（V0/V1）
-
-* 电机底盘 + 驱动（TB6612FNG/DRV8833）
-* 旋钮编码器 EC11（体验提升很大，但不是必须）
-
-### 延后（V2+）
-
-* 麦克风（语音输入）
-* 电池与充电管理
-* PCB 集成与结构量产
+1. **产品化目标：** 打造一款具备“主动视觉感知”和“情感交互”的桌面机器人，最终实现小批量量产（众筹或开源套件）。
+2. **技能目标：** 掌握从模型训练 (PyTorch) 到边缘侧部署 (NPU/RKNN) 再到底层驱动 (ESP-IDF) 的全链路技术。
+3. **品牌目标：** 成为边缘计算领域的硬核 Up 主/博主，验证 MVP（最小可行性产品）的市场价值。
 
 ---
 
-## 3) 软件系统架构（ESP-IDF + FreeRTOS）
+## 2. 总体演进路线 (Roadmap)
 
-### 3.1 总体原则
+我们采取 **“敏捷开发 + 降维打击”** 的策略：先利用 PC 算力快速验证交互（Phase 1），再下放至嵌入式 NPU 建立技术壁垒（Phase 2），最后通过定制硬件实现商业闭环（Phase 3）。
 
-* **事件驱动解耦**：模块间只通过 EventBus 协作
-* **UI 优先**：LVGL 渲染/触控响应不得被摄像头/电机任务拖慢
-* **能力抽象**：外设替换只影响 driver/hal，不影响业务层
-* **日志先行**：没有事件日志就无法调策略、无法迭代
+| 阶段 | 代号 | 核心定义 | 关键里程碑 | 商业/流量价值 |
+| --- | --- | --- | --- | --- |
+| **Phase 1** | **The Tethered (连线体)** | **验证原理**<br>
 
----
+<br>PC作大脑，ESP32作手眼 | • YOLOv8 视觉闭环<br>
 
-## 4) 工程目录建议（ESP-IDF 组件化）
+<br>• 物理云台交互<br>
 
-推荐用 `components/` 拆分，便于并行开发与后续复用：
+<br>• 双端通信协议 | 产出“防沉迷机器人”爆款短视频，获取种子用户反馈 |
+| **Phase 2** | **The Edge (边缘体)** | **核心技术**<br>
 
-```
-/main
-  app_main.c
-/components
-  /bsp
-    display/         // LCD + backlight + lvgl port glue
-    touch/           // touch controller driver
-    camera/          // ov5640 init + capture
-    audio/           // buzzer or i2s amp
-    motor/           // optional
-    storage/         // littlefs/nvs init
-  /hal
-    display_hal.h/.c
-    touch_hal.h/.c
-    camera_hal.h/.c
-    audio_hal.h/.c
-    motion_hal.h/.c
-    storage_hal.h/.c
-    capability.h
-  /services
-    event_bus/       // your own event bus wrapper
-    logger/          // event log
-    config_store/    // nvs-based config
-    comm_service/    // stub now, for future phone
-    time_service/    // time sync / monotonic ts
-  /app
-    system_fsm/
-    focus_engine/
-    attention_detector/
-    intervention_policy/
-    pet_state/
-  /ui
-    screens/
-    widgets/
-    assets/
-```
+<br>引入 NPU，脱离电脑 | • 嵌入式 Linux + RTOS 异构架构<br>
 
-> 关键点：**业务只依赖 app/services/hal**，不直接 include bsp 驱动头文件。
+<br>• 模型量化与 NPU 部署<br>
+
+<br>• 3D 打印整机结构 | 展示硬核技术实力，简历核心加分项，吸引极客粉丝 |
+| **Phase 3** | **The Product (完全体)** | **商业落地**<br>
+
+<br>PCB 集成，产品化 | • 定制 PCB 设计<br>
+
+<br>• 电源管理与低功耗<br>
+
+<br>• 开发者套件 (DevKit) | 开源社区建立，众筹上线，套件销售 |
 
 ---
 
-## 5) FreeRTOS 任务划分与优先级（IDF + LVGL 8.3 最关键）
+## 3. 详细阶段实施方案
 
-你们的系统会同时跑 UI、触控、摄像头、电机、日志。建议明确任务与频率：
+### Phase 1: 原型验证 (The Tethered Prototype)
 
-### 必选任务（V0）
+**目标：** 不计成本，用最短时间跑通“视觉检测 -> 逻辑判断 -> 机械反馈”的闭环。
 
-1. **lvgl_task（高优先级）**
+#### 3.1 硬件架构
 
-* 频率：5–10ms tick + 20–30ms handler（视你 port）
-* 责任：lv_timer_handler、UI 更新
-* 要求：绝不被长计算阻塞
+* **计算中心 (Brain):** PC (Windows + RTX 3090)。
+* **感知层:** USB 摄像头 (罗技)。
+* **控制与执行层 (Slave):** ESP32-S3 开发板 + 2自由度舵机云台 + SPI TFT 屏幕。
+* **连接:** USB Serial (有线 UART)。
 
-2. **input_task（中高优先级）**
+#### 3.2 软件架构与技术栈
 
-* 频率：10–20ms
-* 责任：触控采样 → 统一输入事件 → EventBus
+**A. PC 端 (Python 上帝视角)**
 
-3. **app_task（中优先级）**
+* **核心模块：**
+* `VisionEngine`: 基于 **Ultralytics YOLOv8**。功能：实时检测手机、人脸。
+* `LogicCore`: 状态机 (FSM)。功能：判断“专注”、“疲劳”、“违规(玩手机)”状态；计算云台追踪坐标 (PID Input)。
+* `DesktopWatcher`: 基于 **MSS**。功能：监控屏幕当前活动窗口（辅助判断）。
+* `CommLink`: 基于 **PySerial**。功能：JSON 协议打包发送。
 
-* 频率：事件驱动（阻塞等待队列）
-* 责任：SystemFSM、FocusEngine、Policy 的事件处理与状态推进
 
-4. **logger_task（中低优先级）**
+* **技术栈：** Python 3.10, PyTorch (CUDA), OpenCV, PySerial.
 
-* 责任：异步写日志（串口/flash），避免阻塞 app_task
+**B. ESP32 端 (ESP-IDF 实时固件)**
 
-### V1 增加任务
+* **核心模块 (FreeRTOS Tasks):**
+* `UART_Task` (优先级 High): 监听 USB 串口，使用中断接收，解析 cJSON 数据。
+* `Servo_Task` (优先级 High): 接收目标角度，通过 **MCPWM** 驱动舵机平滑运动。
+* `UI_Task` (优先级 Low): 基于 **LVGL** 或基础绘图库，刷新屏幕表情 (JPG解码)。
 
-5. **camera_task（低优先级，严格限频）**
 
-* 频率：2–5 FPS（原型足够）
-* 责任：采集帧 → 做轻量检测（ABSENT）→ 发事件
-* 要求：不得占满 PSRAM/CPU；必要时丢帧
+* **技术栈：** C/C++, ESP-IDF v5.x, FreeRTOS, cJSON, MCPWM Driver.
 
-### 可选任务
+#### 3.3 交互逻辑
 
-6. **motion_task（中低优先级）**
-
-* 责任：执行动作宏（非连续控制）
-* 要求：动作与 UI/音效由 SystemFSM 编排
-
-> 经验结论：**把摄像头放低优先级 + 严格限帧**，UI 才会稳定。
+* **协议:** JSON 字符串 (如 `{"cmd":"track", "x":10, "y":-5, "face":"angry"}`).
+* **流程:** 摄像头看到手机 -> PC 算法确认 -> PC 发送 JSON -> ESP32 解析 -> 舵机狂抖 + 屏幕变红。
 
 ---
 
-## 6) 核心模块设计（你要给软件开发“做什么”的清单）
+### Phase 2: 边缘计算迁移 (The Embedded Entity)
 
-### 6.1 EventBus（项目核心资产）
+**目标：** “剪断脐带”。将 PC 的视觉算法迁移到低成本 NPU 板卡，实现真正的机器人形态。这是**积累边缘计算核心竞争力**的关键阶段。
 
-* 输入：模块发布事件
-* 输出：订阅者收到事件
-* 技术：`QueueHandle_t` + 统一事件结构
-* 事件结构（建议）：
+#### 4.1 硬件架构
 
-  * `uint32_t ts_ms`
-  * `event_type_t type`
-  * `payload`（union 或 key-value 简化结构）
+* **新增大脑:** **Rockchip RV1106** (Luckfox Pico Pro / Max) 或 CV1800B。
+* *理由:* 成本极低 (<¥50)，自带 NPU (0.5 TOPS)，运行 Linux。
 
-**V0 必须事件**
 
-* FOCUS_START(duration)
-* FOCUS_PAUSE / RESUME
-* FOCUS_END(result)
-* BREAK_START / END
-* UI_ACTION(action_id)（触控触发）
-* CONFIG_CHANGED(key,value)
+* **小脑保持:** ESP32-S3 (负责屏幕和电机，减轻 Linux 实时性压力)。
+* **连接:** UART (TX/RX) 内部连接。
+* **结构:** 3D 打印外壳 (FDM/光固化)，整合摄像头、板卡、电池。
 
-**V1 增加**
+#### 4.2 软件架构升级 (异构计算)
 
-* DISTRACT_START(kind=ABSENT, level)
-* DISTRACT_END(kind, duration)
+**A. NPU 侧 (Linux - 边缘视觉)**
 
----
+* **核心任务:** 替代 Phase 1 的 PC 端。
+* **难点攻关:**
+* **模型量化 (Quantization):** 将 PyTorch (`.pt`) 模型转换为 ONNX，再通过 `rknn-toolkit2` 转换为 NPU 专用格式 (`.rknn`)。需解决精度损失问题。
+* **推理应用 (C++):** 编写 C++ 程序调用 RKNN Runtime API 进行硬件加速推理（Python 在此阶段性能可能不足，需转 C++）。
 
-### 6.2 FocusEngine（番茄流程引擎）
 
-* 状态：IDLE / FOCUS / PAUSED / BREAK
-* 计时：基于 `esp_timer` 或系统 tick
-* 输出：每秒 tick（可选）、状态变更事件
-* 逻辑：开始、暂停、结束、跳过休息、长休息（V2+）
+* **技术栈:** Embedded Linux (Buildroot/Ubuntu), C++, CMake, RKNN SDK, OpenCV (Mobile版).
 
-**验收要点**
+**B. ESP32 侧 (固件微调)**
 
-* 所有边界操作可预测：暂停后再开始、结束时处于提醒状态等
+* **变化:** 仅需更改 UART 引脚配置（从 USB Serial 改为硬件 UART 引脚），逻辑代码几乎复用 Phase 1。
+
+#### 4.3 交互逻辑
+
+* 机器人独立运行，通过移动电源供电。
+* 视觉处理在 RV1106 内部完成，结果直接传给 ESP32。
 
 ---
 
-### 6.3 SystemFSM（整机仲裁）
+### Phase 3: 产品化与开源 (The Product Kit)
 
-SystemFSM 只做两件事：
+**目标：** 优化设计，降低成本，形成可销售/可传播的标准化套件。
 
-1. 依据 FocusEngine 与 Detector 事件切换“整机模式”
-2. 下发“表达指令”给 UI/Audio/Motion（通过事件）
+#### 5.1 硬件重构
 
-模式建议：
+* **PCB 设计:** 绘制沉金 PCB，将 RV1106 核心板插座、ESP32 电路、电源管理 (PMU/充电)、音频功放 (MAX98357) 集成在一块板上。
+* **美学设计:** 采用“透明极客风”或“极简桌面风”，强调 PCB 走线美感。
+* **扩展性:** 预留 I2C/UART 接口，支持用户二次开发。
 
-* IDLE / FOCUS / BREAK / ALERT / SETTINGS / SLEEP
+#### 5.2 软件完善
 
-**验收要点**
+* **功能增强:**
+* **OTA 升级:** 允许通过 Wi-Fi 更新 ESP32 和 Linux 里的模型。
+* **Web 配置页:** ESP32 开启 Web Server，用户可用手机设置番茄钟时长、灵敏度。
+* **低功耗模式:** 实现人离开自动休眠，人来自动唤醒。
 
-* 任何时候都能回到主屏（触控返回或物理键兜底）
-* 模块不会抢控制权（例如 detector 不直接改 UI）
 
----
-
-### 6.4 UI（LVGL 8.3）
-
-建议 UI 结构固定为：
-
-* `screen_face`：脸为主
-* `overlay_timer`：时间+进度条（常驻）
-* `modal_alert`：提醒弹层（短暂）
-* `screen_settings`：触控设置（全屏）
-
-触控交互建议：
-
-* 主脸点击：开始/暂停
-* overlay 时间区域点击：快速设置（时长/音量/敏感度）
-* 摄像头图标点击：隐私开关
-* Settings 里：滑条/按钮调整参数，立即写 ConfigStore 并发 CONFIG_CHANGED
-
-**验收要点**
-
-* UI 操作在摄像头开启时仍丝滑
-* 长时间运行不内存泄露（LVGL 对象管理严格）
+* **配套资源:** 提供 Docker 镜像（包含编译环境），提供详细的 Assembly Guide（组装手册）。
 
 ---
 
-### 6.5 AttentionDetector（V1：ABSENT）
+## 4. 核心竞争力分析 (SWOT)
 
-* 输入：低频帧或轻量特征
-* 输出：DISTRACT_START/END
-
-实现策略（原型友好）：
-
-* “检测不到人脸/人体持续 N 秒” → ABSENT
-* “连续检测到 M 秒” → 结束 ABSENT
-
-> 原型阶段你不必追求复杂模型；可解释、可调阈值更重要。
+| 维度 | 内容 |
+| --- | --- |
+| **Strengths (优势)** | **异构架构 (Linux AI + RTOS Control)** 是工业级机器人的标准设计，技术护城河深；结合了“防沉迷”的强痛点。 |
+| **Weaknesses (劣势)** | 早期外观可能不如商业成品（如 Emo）精致；初期供应链成本较高。 |
+| **Opportunities (机会)** | 边缘 AI 正在爆发，缺乏优秀的开源教学案例；程序员/学生群体对“桌面生产力玩具”有强付费意愿。 |
+| **Threats (威胁)** | 纯手机 App 的免费竞争；其他开源项目的模仿。 |
 
 ---
 
-### 6.6 InterventionPolicy（提醒策略）
+## 5. 内容输出策略 (Content Strategy)
 
-* 输入：DISTRACT_START/END + 当前模式
-* 输出：ALERT 指令（UI 弹层 + 音效 + 动作）
+为了达成“博主”目标，每个技术节点都必须转化为视频内容：
 
-策略原则（必须实现）：
+1. **Series 1 (验证期):** 《我用 RTX 3090 做了一个只准我工作的监工》
+* *看点:* 杀鸡用牛刀的荒谬感 + 极其暴躁的物理反馈。
 
-* **节流**：同类提醒 30–60 秒内不重复升级
-* **默认轻提醒**：表情变化 + 轻音效，不要吓用户
-* **允许一键静音/关闭摄像头**
 
----
+2. **Series 2 (硬核期):** 《挑战全网最小 AI：把 YOLO 塞进 30 块钱的芯片里》
+* *看点:* 展示模型量化过程中的“翻车”与“调优”，硬核技术展示。
 
-### 6.7 Logger + ConfigStore
 
-* ConfigStore：NVS 存储，所有配置收口到这里
-* Logger：事件级日志（串口 + LittleFS 可选）
-* 重要：Logger 必须异步，不能阻塞业务与 UI
+3. **Series 3 (发布期):** 《DeepFocus 开源计划：属于程序员的桌面伴侣》
+* *看点:* 产品级的高级感展示，发放源码和 PCB 文件，建立社区。
+
+
 
 ---
 
-## 7) 迭代演进规划（MVP → V1 → V2 → 加手机增量）
+## 6. 总结 (Conclusion)
 
-### V0（1–2 周）：番茄桌宠可日用
+本项目不只是做一个“电子宠物”，而是一次**个人技术栈的升维打击**。
 
-**目标**：不依赖摄像头也能每天用。
+* **短期:** 通过 Phase 1 验证低延迟交互，产出流量内容。
+* **中期:** 通过 Phase 2 掌握**边缘计算与 NPU 开发**这一稀缺技能，为职业发展铺路。
+* **长期:** 通过 Phase 3 沉淀出可商业化的硬件 IP，探索众筹或创业可能。
 
-交付与验收（必须达标）：
+**立即行动：** 启动 Phase 1，搭建 PC Python 环境与 ESP-IDF 基础工程。
 
-* 番茄流程完整（Start/Pause/Resume/End/Break）
-* LVGL UI：脸 + overlay + settings
-* 触控交互全通 + 物理键兜底
-* 音效可用
-* 事件日志可导出
-* 2 小时稳定运行无卡死/明显掉帧
 
-软件任务（给软件开发）：
 
-* 建立组件化工程骨架
-* 实现 EventBus/Logger/ConfigStore
-* FocusEngine + SystemFSM
-* UI 4 层结构（face/overlay/modal/settings）
-* 输入适配（touch + optional key/encoder）
-* 音频输出驱动与表达层
 
-硬件任务（给硬件）：
+这是一个非常清晰的需求。作为架构师，我将为你通过**上帝视角**拆解整个 Phase 1 的软件全貌。
 
-* 供电稳定、去耦、电机干扰隔离预案
-* 触控校准与抗干扰测试
-* 音频电路（蜂鸣器或功放）可用
-* 线束固定（避免接触不良）
+既然你确定了使用 **Windows (PC)** + **ESP-IDF (ESP32)**，且 PC 端拥有 **RTX 3090** 这样的顶级算力，我们的架构策略就是：**“胖客户端（PC）+ 瘦终端（ESP32）”**。
+
+PC 负责所有的“思考”和“感知”，ESP32 只负责“执行”和“显示”。
 
 ---
 
-### V1（2–4 周）：离席检测 + 温和提醒闭环
+### 一、 系统全貌图 (System Overview)
 
-**目标**：具备“拉回注意力”的差异化能力，不烦人。
-
-交付与验收：
-
-* ABSENT 稳定触发，阈值可调
-* 提醒策略节流有效
-* 摄像头隐私开关有效（关闭即停）
-* 统计：每番茄离席次数/时长
-
-软件任务：
-
-* camera_task（限帧、低优先级）
-* AttentionDetector(ABSENT)
-* InterventionPolicy（分级+节流）
-* UI 增加隐私开关与提醒弹层
-* Logger 增加离席统计字段或由离席事件计算
-
-硬件任务：
-
-* 摄像头角度固定（哪怕手搓支架）
-* 电机/屏幕/摄像头并发时的电源抗干扰验证
+为了让你心里有底，请先看这张软硬件分层架构图。这将是你未来几周开发的地图。
 
 ---
 
-### V2（4–8 周）：粗朝向 + 个性化阈值 + 简易复盘
+### 二、 Windows 端软件架构 (The Brain)
 
-**目标**：更细的分神识别与更低误报。
+**定位：** 感知中心、决策中心。
+**形态：** 一个运行在后台的 Python 脚本（未来可封装为 Windows 服务）。
 
-交付：
+#### 1. 技术栈清单 (Tech Stack)
 
-* LOOK_AWAY（粗头姿偏离）
-* 敏感度档位（低/中/高）
-* 每日复盘一句话（规则模板）
+| 模块 | 推荐库/工具 | 作用 |
+| --- | --- | --- |
+| **编程语言** | **Python 3.10+** | 开发效率最高，AI 生态最强。 |
+| **AI 推理** | **Ultralytics (YOLOv8)** | 调用 RTX 3090 进行实时目标检测（人、手机）。 |
+| **基础视觉** | **OpenCV-Python** | 摄像头读取、图像预处理、画框显示。 |
+| **桌面监控** | **MSS** | (可选) 毫秒级截屏，用于检测屏幕内容（如是否在打游戏）。 |
+| **通信** | **PySerial** | 通过 USB 串口与 ESP32 发送/接收数据。 |
+| **逻辑调度** | **Python `threading` / `queue**` | 保证 AI 推理不阻塞串口通信。 |
+
+#### 2. 软件模块划分 (Modules)
+
+你需要编写一个 Python 项目，建议结构如下：
+
+* **`VisionEngine` (视觉引擎):**
+* 负责 `cv2.VideoCapture` 读取视频流。
+* 负责 `model.predict()` 推理，输出检测结果（例如：`{'class': 'phone', 'conf': 0.85, 'bbox': [...]}`）。
+
+
+* **`LogicCore` (业务逻辑):**
+* **状态机 (State Machine):** 维护机器人当前状态（专注中 / 摸鱼中 / 休息中）。
+* **防抖逻辑:** 比如检测到手机 0.1秒不算摸鱼，连续检测到 3秒才触发“生气”。
+* **追踪计算:** 计算人脸中心点坐标 ，输出给云台 PID 控制。
+
+
+* **`CommLink` (通信链路):**
+* 负责把逻辑层的指令打包成 JSON 字符串。
+* 通过串口发送（如 `serial.write(b'{"cmd":"shake"}')`）。
+
+
 
 ---
 
-### V2+（增强）：方案 1 + 方案 2（ESP32 + 手机）
+### 三、 ESP32 端软件架构 (The Body)
 
-**目标**：手机做配置/统计/更强推理，但 ESP32 单机仍可用。
+**定位：** 实时执行器、渲染器。
+**形态：** 基于 FreeRTOS 的嵌入式固件。
 
-你们 V0 就要预埋的东西：
+#### 1. 技术栈清单 (Tech Stack)
 
-* CommService（空实现）+ State/Event/Command 数据模型固定
-* 以后接 BLE 或 Web 配置，只是补通信层，不动核心业务
+| 模块 | 推荐组件/库 | 作用 |
+| --- | --- | --- |
+| **开发框架** | **ESP-IDF v5.x** | 乐鑫官方原生 SDK，底层控制力最强。 |
+| **操作系统** | **FreeRTOS** | 实时操作系统，管理多任务并发。 |
+| **数据解析** | **cJSON** | ESP-IDF 自带组件，用于解析 PC 发来的 JSON。 |
+| **电机驱动** | **MCPWM (Motor Control PWM)** | 硬件级 PWM 生成，驱动舵机极其平滑，不占 CPU。 |
+| **屏幕驱动** | **esp_lcd** + **LVGL** | `esp_lcd` 是底层接口，`LVGL` 是高阶 UI 库（画表情、菜单）。 |
+| **通信** | **UART Driver** | 使用中断方式高效接收数据。 |
+
+#### 2. 软件模块划分 (Modules & Tasks)
+
+在 ESP-IDF 中，程序是由多个**Task (任务)** 组成的，它们并行运行：
+
+* **`UART_Task` (耳朵):**
+* 优先级：高。
+* 职责：监听串口中断，一旦收到完整的一行 JSON 字符串，立刻扔进 `Command_Queue` 队列。
+
+
+* **`Main_Logic_Task` (大脑皮层):**
+* 优先级：中。
+* 职责：从 `Command_Queue` 取出数据，调用 `cJSON_Parse` 解析。
+* 决策：如果是舵机指令 -> 发给 `Servo_Task`；如果是表情指令 -> 发给 `UI_Task`。
+
+
+* **`Servo_Task` (肌肉):**
+* 优先级：高（保证运动平滑）。
+* 职责：接收目标角度，通过 MCPWM 硬件控制舵机转动。可在此实现简单的平滑插值算法（让动作不僵硬）。
+
+
+* **`UI_Task` (脸):**
+* 优先级：低（刷新率 30FPS 即可）。
+* 职责：运行 LVGL 的 `lv_timer_handler`，刷新屏幕显示（如切换表情图片）。
+
+
 
 ---
 
-## 8) 关键注意事项（按 ESP-IDF + LVGL8.3 + Camera 的行业经验）
+### 四、 交互流程详解 (Interaction Flow)
 
-1. **UI 优先级必须最高**：任何图像处理都要限帧、低优先级、可丢帧
-2. **LVGL 对象生命周期严格管理**：弹层/页面切换避免泄露
-3. **PSRAM 使用策略**：帧缓冲、LVGL 缓冲、摄像头缓冲要规划，否则随机崩
-4. **电机干扰**：原型阶段就要处理，否则你会误以为是软件 bug
-5. **提醒策略默认保守**：轻提醒 + 节流 + 一键静音/关摄像头是必需
-6. **日志必须先做**：没有日志，后续调阈值与体验全靠猜
+这是两者如何配合的详细剧本：
 
----
+1. **PC (Vision):** 摄像头以 30FPS 拍摄 -> RTX 3090 发现你拿起了手机。
+2. **PC (Logic):** 逻辑判断：“用户已连续拿手机 3 秒，触发警告”。
+3. **PC (Comm):** 打包 JSON：`{"type":"alert", "level": 3, "servo_x": 0.5}`，通过 USB 发送。
+4. **---------------- (USB 线) ----------------**
+5. **ESP32 (UART):** 收到数据，解析 JSON。
+6. **ESP32 (Logic):**
+* 指令 `alert` -> 通知 `UI_Task` 切换到 "ANGRY_FACE.jpg"。
+* 指令 `servo_x` -> 通知 `Servo_Task` 舵机快速左右摆动。
 
-# 9) 你下一步“怎么一步一步完成”（最短路径执行指令）
 
-你现在就按这个顺序推进，最稳最快：
-
-1. **搭骨架**：components 目录 + EventBus/ConfigStore/Logger
-2. **做 V0 主线**：FocusEngine + SystemFSM + UI（face+overlay+settings）
-3. **把触控交互打磨到顺手**：开始/暂停/设置/返回一致
-4. **加音效**：开始/提醒/结束三种
-5. **跑 2 小时稳定性**：看堆栈、内存、水位、UI 是否掉帧
-6. **进入 V1**：camera_task 限帧 → ABSENT → Policy → 统计
-7. **再考虑运动/动作**（如果你们确实要小车表达）
+7. **物理反馈:** 机器人屏幕变红，云台疯狂摇头。
 
 ---
 

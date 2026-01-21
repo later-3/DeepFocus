@@ -8,13 +8,13 @@
 
 static const char *TAG = "robot_hal";
 
-// --- TFT PINS & CONFIG ---
-#define PIN_MOSI 41
-#define PIN_CLK  12
-#define PIN_DC   8
-#define PIN_RST  9
-#define PIN_CS   10
-#define PIN_BCKL 7
+// --- TFT PINS & CONFIG (Pomodoro Temporary Layout) ---
+#define PIN_MOSI 48
+#define PIN_CLK  47
+#define PIN_CS   45
+#define PIN_DC   21
+#define PIN_RST  46
+#define PIN_BCKL 3
 
 static spi_device_handle_t s_spi = NULL;
 
